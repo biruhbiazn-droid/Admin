@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bingo Arena - Standalone Admin Panel</title>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">B</div>
+      <div>
+        <h1>BINGO ARENA</h1>
+        <small>STANDALONE ADMINISTRATION PORTAL</small>
+      </div>
+    </div>
+
+    <div class="account-info">
+      <span class="badge pending" id="sessionTimerBadge" aria-live="polite">Idle Logout: 30s</span>
+      <button class="btn gold" id="openAdminBtn" type="button">⚙ ADMIN CONTROL PANEL</button>
+    </div>
+  </header>
+
+  <!-- KPI SUMMARY & CONNECTION -->
+  <section class="finance-dashboard" id="mainDashboard" aria-labelledby="financialHeading">
+
+    <div class="fd-header">
+      <div>
+        <h2 id="financialHeading">OPERATIONS &amp; FINANCIAL OVERVIEW</h2>
+        <div class="fd-subtitle">Live Wallet Requests, Net Deposit &amp; 24h Active Players</div>
+      </div>
+      <div class="action-group">
+        <span id="status" class="fd-status" role="status" aria-live="polite">Connecting...</span>
+        <button class="fd-btn" id="refreshBtn" type="button">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="fd-stats">
+      <div class="fd-stat featured featured-green">
+        <small>Total Deposit</small>
+        <strong class="fd-green" id="totalDeposits">0.00</strong>
+      </div>
+
+      <div class="fd-stat featured featured-red">
+        <small>Total Withdraw</small>
+        <strong class="fd-red" id="totalWithdrawals">0.00</strong>
+      </div>
+
+      <div class="fd-stat featured featured-blue">
+        <small>Net Deposit</small>
+        <strong class="fd-blue" id="netDeposits">0.00</strong>
+      </div>
+
+      <div class="fd-stat">
+        <small>Approved Requests</small>
+        <strong id="approvedCount">0</strong>
+      </div>
+
+      <div class="fd-stat">
+        <small>Records Loaded</small>
+        <strong id="totalRecords">0</strong>
+      </div>
+    </div>
+
+    <!-- PRIMARY QUEUE: WALLET REQUESTS -->
+    <div class="fd-panel fd-table-panel">
+      <div class="panel-top-bar">
+        <h3 class="fd-table-heading">Wallet Requests (Approve / Reject Pending Requests)</h3>
+        <div class="queue-controls">
+          <div class="filter-group" id="mainRequestFilters" role="group" aria-label="Filter wallet requests">
+            <button class="btn sm filter-pill active" type="button" data-main-req-filter="all">All</button>
+            <button class="btn sm filter-pill" type="button" data-main-req-filter="pending">Pending</button>
+            <button class="btn sm filter-pill" type="button" data-main-req-filter="approved">Approved</button>
+            <button class="btn sm filter-pill" type="button" data-main-req-filter="rejected">Rejected</button>
+          </div>
+          <input id="mainReqSearchInput" type="search" placeholder="Search user, type, note...">
+        </div>
+      </div>
+
+      <div class="fd-table-wrap">
+        <table>
+          <thead>
+            <tr id="headers"></tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td class="fd-empty">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- GROUPED GAME SETTINGS -->
+  <section class="finance-dashboard" id="gameSettingsSection" aria-labelledby="gameSettingsHeading">
+    <div class="fd-panel">
+      <div class="fd-header">
+        <div>
+          <h2 id="gameSettingsHeading">GAME SETTINGS</h2>
+          <div class="fd-subtitle">Saved in Supabase · bingo_game_settings</div>
+        </div>
+        <button class="fd-btn" id="loadSettingsBtn" type="button">↻ Reload</button>
+      </div>
+
+      <form id="gameSettingsForm">
+        <div class="gs-groups">
+          <fieldset class="gs-group">
+            <legend>Betting &amp; House Edge</legend>
+            <div class="gs-group-fields">
+              <div class="gs-field">
+                <label for="gsMinBet">Minimum Bet</label>
+                <input id="gsMinBet" name="min_bet" type="number" step="0.01" min="0" required>
+              </div>
+
+              <div class="gs-field">
+                <label for="gsMaxBet">Maximum Bet</label>
+                <input id="gsMaxBet" name="max_bet" type="number" step="0.01" min="0" required>
+              </div>
+
+              <div class="gs-field">
+                <label for="gsHouseEdge">House Edge (%)</label>
+                <input id="gsHouseEdge" name="house_edge_percent" type="number" step="0.1" min="0" max="100" required>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="gs-group">
+            <legend>Round Pace &amp; Card Limits</legend>
+            <div class="gs-group-fields">
+              <div class="gs-field">
+                <label for="gsCallInterval">Ball Call Interval (ms)</label>
+                <input id="gsCallInterval" name="call_interval_ms" type="number" step="100" min="500" required>
+              </div>
+
+              <div class="gs-field">
+                <label for="gsMaxCards">Max Cards Per Player</label>
+                <input id="gsMaxCards" name="max_cards_per_player" type="number" step="1" min="1" max="20" required>
+              </div>
+            </div>
+
+            <div class="gs-toggles">
+              <label>
+                <input id="gsAutoCall" name="auto_call_enabled" type="checkbox">
+                <span>Auto-Call Numbers</span>
+              </label>
+
+              <label>
+                <input id="gsMaintenance" name="maintenance_mode" type="checkbox">
+                <span>Maintenance Mode</span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="gs-actions">
+          <div id="gsStatus" class="fd-status" role="status" aria-live="polite">Waiting for settings...</div>
+          <button class="fd-btn" id="saveSettingsBtn" type="submit">💾 Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <footer class="footer">
+    Bingo Arena · Standalone Administration Portal &amp; Supabase Database
+  </footer>
+</div>
+
+<!-- ADMIN LOGIN -->
+<div class="modal-bg" id="adminLoginModal" role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle">
+  <div class="modal">
+    <h2 id="adminLoginTitle">Administrator Verification</h2>
+    <p id="adminLoginSubtitle">Enter administrator credentials to continue with this action.</p>
+
+    <form id="adminLoginForm">
+      <div class="form-stack">
+        <label for="adminUsername">Admin username</label>
+        <input id="adminUsername" type="text" placeholder="Admin username" autocomplete="username" required>
+
+        <label for="adminPassword">Admin password</label>
+        <input id="adminPassword" type="password" placeholder="Admin password" autocomplete="current-password" required>
+      </div>
+
+      <div class="message" id="adminLoginMessage" role="alert" aria-live="polite"></div>
+
+      <div class="modal-actions">
+        <button class="btn" id="cancelAdminLoginBtn" type="button">Cancel</button>
+        <button class="btn gold" type="submit">VERIFY &amp; CONTINUE</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ADMIN DASHBOARD MODAL -->
+<div class="modal-bg" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+  <div class="modal wide admin-modal">
+
+    <div class="admin-header">
+      <div class="admin-brand">
+        <div class="admin-logo">B</div>
+        <div>
+          <h2 id="adminModalTitle">Administration</h2>
+          <span>BINGO ARENA · USER, ACTIVITY &amp; REQUEST CONTROL</span>
+        </div>
+      </div>
+
+      <div class="admin-header-actions">
+        <button class="btn" id="adminRefreshBtn" type="button">↻ Refresh</button>
+        <button class="btn red" id="adminLogoutBtn" type="button">Log out</button>
+      </div>
+    </div>
+
+    <div class="admin-top">
+      <div class="admin-stat">
+        <small>ALL USERS / ACTIVE 24H</small>
+        <strong id="adminUsers">0 (0 24h)</strong>
+      </div>
+
+      <div class="admin-stat">
+        <small>USER CREDITS</small>
+        <strong id="adminCredits">0.00</strong>
+      </div>
+
+      <div class="admin-stat">
+        <small>NET DEPOSIT</small>
+        <strong id="adminHouse">0.00</strong>
+      </div>
+
+      <div class="admin-stat">
+        <small>PENDING REQUESTS</small>
+        <strong id="adminPending">0</strong>
+      </div>
+    </div>
+
+    <div class="admin-navigation" id="adminTabs" role="tablist">
+      <button class="btn active" type="button" role="tab" data-tab="overview">▦ Overview</button>
+      <button class="btn" type="button" role="tab" data-tab="users">♙ Users</button>
+      <button class="btn" type="button" role="tab" data-tab="requests">⇄ Requests</button>
+      <button class="btn" type="button" role="tab" data-tab="finances">◆ Finances</button>
+      <button class="btn" type="button" role="tab" data-tab="settings">⚙ Settings</button>
+    </div>
+
+    <div class="admin-content" id="adminContent" role="tabpanel"></div>
+
+    <div class="admin-footer">
+      <span id="adminDataSource">ADMINISTRATOR ACCESS · SUPABASE + LOCAL STORAGE</span>
+      <button class="btn" id="closeAdminModalBtn" type="button">Close dashboard</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- CONFIRM REQUEST ACTION MODAL -->
+<div class="modal-bg" id="requestActionModal" role="dialog" aria-modal="true" aria-labelledby="requestActionTitle">
+  <div class="modal">
+    <h2 id="requestActionTitle">Confirm Request Action</h2>
+    <p id="requestActionPrompt">Are you sure you want to process this request?</p>
+    <div class="message" id="requestActionMessage" role="alert" aria-live="polite"></div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelRequestActionBtn" type="button">Cancel</button>
+      <button class="btn green" id="confirmRequestActionBtn" type="button">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DELETE USER MODAL -->
+<div class="modal-bg" id="deleteUserModal" role="dialog" aria-modal="true" aria-labelledby="deleteUserTitle">
+  <div class="modal">
+    <h2 id="deleteUserTitle" class="fd-red">Delete User Account</h2>
+    <p id="deleteUserPrompt">Are you sure you want to permanently delete this user?</p>
+    <div class="message" id="deleteUserMessage" role="alert" aria-live="polite"></div>
+    <div class="modal-actions">
+      <button class="btn" id="cancelDeleteUserBtn" type="button">Cancel</button>
+      <button class="btn red" id="confirmDeleteUserBtn" type="button">🗑 Confirm Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Application Script -->
+<script src="script.js"></script>
+</body>
+</html>
